@@ -1,0 +1,34 @@
+# Production stack: the app behind Caddy, which gets and renews the HTTPS certificate.
+# Setup and day-to-day commands: deploy/README.md
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-America/Sao_Paulo}
+      SECURE_COOKIE: '1'
+      TRUST_PROXY: '1'
+      SIGNUP: ${SIGNUP:-closed}
+    volumes:
+      - data:/app/data
+
+  caddy:
+    image: caddy:2.10
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      DOMAIN: ${DOMAIN:?defina DOMAIN no arquivo .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  data:
+  caddy_data:
+  caddy_config:

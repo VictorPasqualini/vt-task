@@ -1,0 +1,10 @@
+node_modules/
+web/dist/
+
+# local database: accounts, tasks and the CallMeBot key live here
+data/
+
+.env
+.DS_Store
+Thumbs.db
+*.log
