@@ -67,6 +67,8 @@ interface Store {
   reopen: (task: Task) => Promise<void>;
   /** Closes a task as "não fiz": no XP, off the late list, undoable from the toast. */
   miss: (task: Task) => Promise<void>;
+  /** Saves a new order for the sidebar areas (ids in the order wanted). */
+  reorderAreas: (ids: number[]) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -195,7 +197,7 @@ export function StoreProvider({
 
   const complete = useCallback(
     async (task: Task) => {
-      patchTask(task.id, { completed_at: Date.now(), missed_at: null, xp_awarded: taskXp(task.effort, task.due_date < todayISO()) });
+      patchTask(task.id, { completed_at: Date.now(), missed_at: null, xp_awarded: taskXp(task.effort, !!task.due_date && task.due_date < todayISO()) });
       const payload = await mutate('POST', `/api/tasks/${task.id}/complete`);
       if (!payload) return void api<AppState>('GET', '/api/state').then(setData).catch(() => {});
       const event = payload.event;
@@ -220,6 +222,19 @@ export function StoreProvider({
       toast('Marcada como não feita', { action: { label: 'Desfazer', run: () => reopen({ ...task, missed_at: Date.now() }) } });
     },
     [mutate, reopen, toast],
+  );
+
+  const reorderAreas = useCallback(
+    async (ids: number[]) => {
+      // Moves at once; the server's answer (or a refetch after a failure) has the last word.
+      setData((d) => ({
+        ...d,
+        areas: [...d.areas].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)),
+      }));
+      const payload = await mutate('POST', '/api/areas/order', { ids });
+      if (!payload) api<AppState>('GET', '/api/state').then(setData).catch(() => {});
+    },
+    [mutate],
   );
 
   const logout = useCallback(async () => {
@@ -251,9 +266,10 @@ export function StoreProvider({
       complete,
       reopen,
       miss,
+      reorderAreas,
       logout,
     }),
-    [data, theme.dark, theme.pref, theme.setPref, route, editor, toasts, toast, dismissToast, celebration, mutate, complete, reopen, miss, logout],
+    [data, theme.dark, theme.pref, theme.setPref, route, editor, toasts, toast, dismissToast, celebration, mutate, complete, reopen, miss, reorderAreas, logout],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

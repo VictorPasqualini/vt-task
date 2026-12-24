@@ -73,9 +73,9 @@ export function TaskRow({ task, showDate = false }: { task: Task; showDate?: boo
           {missed ? (
             <span className="t">Não feita</span>
           ) : late ? (
-            <span className="t late">Atrasada · {relativeDays(task.due_date, today)}</span>
+            <span className="t late">Atrasada · {relativeDays(task.due_date!, today)}</span>
           ) : (
-            showDate && <span className="t">{dayLabel(task.due_date, today)}</span>
+            (task.due_date ? showDate && <span className="t">{dayLabel(task.due_date, today)}</span> : <span className="t">Sem data</span>)
           )}
           {task.due_time && (
             <span className={`t${startPassed(task, today) ? ' passed' : ''}`}>

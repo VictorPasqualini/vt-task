@@ -31,7 +31,7 @@ export function publicUser(user) {
 // sending it whole after each change is simpler than keeping two copies in step.
 export function state(user) {
   const since = localDate(Date.now() - HISTORY_DAYS * 86_400_000);
-  const areas = db.prepare('SELECT * FROM areas WHERE user_id = ? ORDER BY created_at').all(user.id);
+  const areas = db.prepare('SELECT * FROM areas WHERE user_id = ? ORDER BY position, created_at, id').all(user.id);
   const goals = db
     .prepare(
       `SELECT g.*, (SELECT COUNT(*) FROM tasks t WHERE t.goal_id = g.id AND t.completed_at IS NOT NULL) AS done
@@ -75,7 +75,7 @@ export function stats(userId) {
     const day = localDate(row.completed_at);
     days.add(day);
     daily[day] = (daily[day] ?? 0) + row.xp_awarded;
-    if (row.completed_at < endOfDay(row.due_date)) onTime++;
+    if (!row.due_date || row.completed_at < endOfDay(row.due_date)) onTime++;
   }
   for (const row of db
     .prepare('SELECT completed_at, bonus_xp FROM goals WHERE user_id = ? AND completed_at IS NOT NULL')
@@ -159,9 +159,20 @@ export function saveArea(userId, body, id) {
     db.prepare('UPDATE areas SET name = ?, color = ?, icon = ? WHERE id = ?').run(name, color, icon, Number(id));
     return;
   }
-  db.prepare('INSERT INTO areas (user_id, name, color, icon, created_at) VALUES (?, ?, ?, ?, ?)').run(
-    userId, name, color, icon, Date.now(),
+  const next = db.prepare('SELECT COALESCE(MAX(position), -1) + 1 AS n FROM areas WHERE user_id = ?').get(userId).n;
+  db.prepare('INSERT INTO areas (user_id, name, color, icon, position, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(
+    userId, name, color, icon, next, Date.now(),
   );
+}
+
+export function reorderAreas(userId, ids) {
+  if (!Array.isArray(ids)) throw new HttpError(400, 'Ordem inválida.');
+  const own = db.prepare('SELECT id FROM areas WHERE user_id = ? ORDER BY position, created_at, id').all(userId).map((row) => row.id);
+  const wanted = ids.map(Number).filter((id) => own.includes(id));
+  // Anything the request forgot keeps its place at the end, so a stale list cannot lose areas.
+  const order = [...new Set([...wanted, ...own])];
+  const set = db.prepare('UPDATE areas SET position = ? WHERE id = ?');
+  tx(() => order.forEach((id, index) => set.run(index, id)));
 }
 
 export function deleteArea(userId, id) {
@@ -220,18 +231,20 @@ export function deleteGoal(userId, id) {
 function taskFields(userId, body) {
   const title = text(body.title, 'o nome da atividade', 120);
   const notes = text(body.notes, 'as anotações', 1000, false);
-  if (!isDate(body.due_date)) throw new HttpError(400, 'Data inválida.');
-  const dueTime = body.due_time ? body.due_time : null;
+  // No date is allowed: the task then waits outside the agenda, with no alert and no late penalty.
+  const dueDate = body.due_date ? body.due_date : null;
+  if (dueDate && !isDate(dueDate)) throw new HttpError(400, 'Data inválida.');
+  const dueTime = dueDate && body.due_time ? body.due_time : null;
   if (dueTime && !isTime(dueTime)) throw new HttpError(400, 'Horário inválido.');
   const effort = [1, 2, 3].includes(Number(body.effort)) ? Number(body.effort) : 2;
   const goal = ownGoal(userId, body.goal_id);
   // A task counted toward a goal belongs to the goal's area, whatever the form said.
   const areaId = goal?.area_id ?? ownArea(userId, body.area_id);
-  return { title, notes, due_date: body.due_date, due_time: dueTime, effort, goal_id: goal?.id ?? null, area_id: areaId };
+  return { title, notes, due_date: dueDate, due_time: dueTime, effort, goal_id: goal?.id ?? null, area_id: areaId };
 }
 
 function occurrences(start, repeat) {
-  if (!repeat || !repeat.kind || repeat.kind === 'none') return [start];
+  if (!start || !repeat || !repeat.kind || repeat.kind === 'none') return [start];
   if (!isDate(repeat.until) || repeat.until < start) throw new HttpError(400, 'Informe até quando repetir.');
   const days =
     repeat.kind === 'daily' ? [0, 1, 2, 3, 4, 5, 6]
@@ -267,7 +280,7 @@ export function updateTask(userId, id, body) {
   const task = find('tasks', userId, id);
   const fields = taskFields(userId, { ...task, ...body });
   const moved = fields.due_date !== task.due_date || fields.due_time !== task.due_time;
-  const xp = task.completed_at ? taskXp(fields.effort, task.completed_at >= endOfDay(fields.due_date)) : 0;
+  const xp = task.completed_at ? taskXp(fields.effort, !!fields.due_date && task.completed_at >= endOfDay(fields.due_date)) : 0;
   tx(() => {
     db.prepare(
       `UPDATE tasks SET title = ?, notes = ?, due_date = ?, due_time = ?, effort = ?, goal_id = ?, area_id = ?,
@@ -304,7 +317,7 @@ export function setDone(userId, id, done) {
   tx(() => {
     if (done) {
       const now = Date.now();
-      const xp = taskXp(task.effort, now >= endOfDay(task.due_date));
+      const xp = taskXp(task.effort, !!task.due_date && now >= endOfDay(task.due_date));
       db.prepare('UPDATE tasks SET completed_at = ?, missed_at = NULL, xp_awarded = ? WHERE id = ?').run(now, xp, task.id);
     } else {
       db.prepare('UPDATE tasks SET completed_at = NULL, missed_at = NULL, xp_awarded = 0 WHERE id = ?').run(task.id);

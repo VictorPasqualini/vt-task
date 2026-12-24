@@ -7,7 +7,7 @@ import {
   closeSession, hashPassword, openSession, readCookie, sessionCookie, sessionUser, verifyPassword,
 } from './auth.js';
 import {
-  HttpError, createTask, deleteArea, deleteGoal, deleteTask, publicUser, saveArea, saveGoal, setDone, setMissed, state, updateTask,
+  HttpError, createTask, deleteArea, deleteGoal, deleteTask, publicUser, reorderAreas, saveArea, saveGoal, setDone, setMissed, state, updateTask,
 } from './model.js';
 import { startScheduler } from './scheduler.js';
 import { isTime } from './time.js';
@@ -149,6 +149,7 @@ route('POST', '/api/me/whatsapp-test', async ({ user }) => {
 /* ---------- areas, goals, tasks ---------- */
 
 route('POST', '/api/areas', ({ user, body }) => (saveArea(user.id, body), state(user)));
+route('POST', '/api/areas/order', ({ user, body }) => (reorderAreas(user.id, body.ids), state(user)));
 route('PATCH', '/api/areas/:id', ({ user, body, params }) => (saveArea(user.id, body, params.id), state(user)));
 route('DELETE', '/api/areas/:id', ({ user, params }) => (deleteArea(user.id, params.id), state(user)));
 

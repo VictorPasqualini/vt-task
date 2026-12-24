@@ -8,6 +8,8 @@ export interface Parsed {
   area_id: number | null;
   /** Which parts were read from the text, so the preview only shows what was understood. */
   found: { date: boolean; time: boolean; area: boolean };
+  /** "sem data" typed: keep the task out of the agenda. */
+  no_date: boolean;
 }
 
 // Letters include accents here: "\b" would split "amanhã" before the "ã".
@@ -90,9 +92,11 @@ const tidy = (text: string) => text.replace(/\s{2,}/g, ' ').replace(/^[\s\-–�
  */
 export function parseQuick(input: string, areas: Area[], today = todayISO()): Parsed {
   let rest = input;
-  const date = takeDate(rest, today);
+  const noDate = word('sem data').exec(rest);
+  if (noDate) rest = rest.replace(noDate[0], ' ');
+  const date = noDate ? null : takeDate(rest, today);
   if (date) rest = rest.replace(date[1], ' ');
-  const time = takeTime(rest);
+  const time = noDate ? null : takeTime(rest);
   if (time) rest = rest.replace(time[1], ' ');
   rest = tidy(rest);
   const area = takeArea(rest, areas);
@@ -102,6 +106,7 @@ export function parseQuick(input: string, areas: Area[], today = todayISO()): Pa
     due_date: date?.[0] ?? today,
     due_time: time?.[0] ?? null,
     area_id: area?.[0].id ?? null,
-    found: { date: !!date, time: !!time, area: !!area },
+    found: { date: !!date || !!noDate, time: !!time, area: !!area },
+    no_date: !!noDate,
   };
 }

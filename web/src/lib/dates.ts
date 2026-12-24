@@ -88,7 +88,7 @@ export function isOpen(task: Task) {
 }
 
 export function isOverdue(task: Task, today = todayISO()) {
-  return isOpen(task) && task.due_date < today;
+  return isOpen(task) && !!task.due_date && task.due_date < today;
 }
 
 /** Today's timed task whose start has gone by: not late yet, but worth a nudge. */

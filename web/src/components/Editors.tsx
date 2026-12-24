@@ -56,8 +56,8 @@ function AreaChips({ value, onChange }: { value: number | null; onChange: (id: n
   );
 }
 
-function countOccurrences(start: string, repeat: Repeat) {
-  if (repeat.kind === 'none') return 1;
+function countOccurrences(start: string | null, repeat: Repeat) {
+  if (!start || repeat.kind === 'none') return 1;
   const days = repeat.kind === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : repeat.kind === 'weekdays' ? [1, 2, 3, 4, 5] : repeat.days;
   let n = 0;
   for (let d = start; d <= repeat.until && n <= 200; d = addDays(d, 1)) if (days.includes(weekdayOf(d))) n++;
@@ -73,14 +73,15 @@ export function TaskEditor({ task, draft = {} }: { task?: Task; draft?: Partial<
     notes: task?.notes ?? draft.notes ?? '',
     area_id: task?.area_id ?? draft.area_id ?? null,
     goal_id: task?.goal_id ?? draft.goal_id ?? null,
-    due_date: task?.due_date ?? draft.due_date ?? todayISO(),
+    // null is a real answer here ("sem data"), so only a missing key falls back to today.
+    due_date: task ? task.due_date : 'due_date' in draft ? draft.due_date ?? null : todayISO(),
     due_time: task?.due_time ?? draft.due_time ?? null,
     effort: task?.effort ?? draft.effort ?? 2,
   }));
   const [repeat, setRepeat] = useState<Repeat>(() => ({
     kind: 'none',
-    days: [weekdayOf(form.due_date)],
-    until: addDays(form.due_date, 55),
+    days: [weekdayOf(form.due_date ?? todayISO())],
+    until: addDays(form.due_date ?? todayISO(), 55),
   }));
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof TaskDraft>(key: K, value: TaskDraft[K]) => setForm((f) => ({ ...f, [key]: value }));
@@ -96,7 +97,12 @@ export function TaskEditor({ task, draft = {} }: { task?: Task; draft?: Partial<
     e?.preventDefault();
     if (!form.title.trim() || saving) return;
     setSaving(true);
-    const body = { ...form, title: form.title.trim(), ...(task ? {} : { repeat }) };
+    const body = {
+      ...form,
+      title: form.title.trim(),
+      due_time: form.due_date ? form.due_time : null,
+      ...(task || !form.due_date ? {} : { repeat }),
+    };
     const payload = task ? await mutate('PATCH', `/api/tasks/${task.id}`, body) : await mutate('POST', '/api/tasks', body);
     setSaving(false);
     if (!payload) return;
@@ -113,7 +119,8 @@ export function TaskEditor({ task, draft = {} }: { task?: Task; draft?: Partial<
   };
 
   let alert: { on: boolean; text: string; link?: boolean } | null = null;
-  if (!user.phone || !user.callmebot_key) alert = { on: false, text: 'Conecte seu WhatsApp para receber alertas.', link: true };
+  if (!form.due_date) alert = { on: false, text: 'Sem data: a atividade não aparece na agenda e não gera alerta.' };
+  else if (!user.phone || !user.callmebot_key) alert = { on: false, text: 'Conecte seu WhatsApp para receber alertas.', link: true };
   else if (!user.notify_enabled) alert = { on: false, text: 'Alertas no WhatsApp estão desligados.', link: true };
   else if (form.due_time) alert = { on: true, text: `Alerta no WhatsApp às ${minusMinutes(form.due_time, user.notify_lead)}, ${user.notify_lead} min antes.` };
   else if (user.allday_time) alert = { on: true, text: `Sem horário: lembrete às ${user.allday_time} do dia.` };
@@ -148,7 +155,7 @@ export function TaskEditor({ task, draft = {} }: { task?: Task; draft?: Partial<
       <form id="task-form" onSubmit={save} onKeyDown={submitOnCtrlEnter(save)} style={{ display: 'contents' }}>
         {task && (late || task.missed_at) && (
           <div className={`task-state${late ? ' late' : ''}`}>
-            <span>{late ? `Atrasada · ${relativeDays(task.due_date)}` : 'Não feita · sem XP'}</span>
+            <span>{late ? `Atrasada · ${relativeDays(task.due_date!)}` : 'Não feita · sem XP'}</span>
             <button
               type="button"
               className="btn btn-secondary btn-sm"
@@ -184,16 +191,24 @@ export function TaskEditor({ task, draft = {} }: { task?: Task; draft?: Partial<
             <input
               className="input"
               type="date"
-              value={form.due_date}
-              required
-              onChange={(e) => e.target.value && set('due_date', e.target.value)}
+              value={form.due_date ?? ''}
+              onChange={(e) => set('due_date', e.target.value || null)}
             />
+            {form.due_date ? (
+              <button type="button" className="link-btn" onClick={() => set('due_date', null)}>
+                Sem data
+              </button>
+            ) : (
+              <button type="button" className="link-btn" onClick={() => set('due_date', todayISO())}>
+                Usar hoje
+              </button>
+            )}
           </label>
           <label className="field">
             <span className="label">
               Horário <span className="muted">· opcional</span>
             </span>
-            <input className="input" type="time" value={form.due_time ?? ''} onChange={(e) => set('due_time', e.target.value || null)} />
+            <input className="input" type="time" disabled={!form.due_date} value={form.due_time ?? ''} onChange={(e) => set('due_time', e.target.value || null)} />
           </label>
         </div>
 
@@ -257,7 +272,7 @@ export function TaskEditor({ task, draft = {} }: { task?: Task; draft?: Partial<
           </label>
         )}
 
-        {!task && (
+        {!task && form.due_date && (
           <div className="field">
             <span className="label">Repetir</span>
             <Seg
@@ -297,7 +312,7 @@ export function TaskEditor({ task, draft = {} }: { task?: Task; draft?: Partial<
                   type="date"
                   style={{ width: 170 }}
                   value={repeat.until}
-                  min={form.due_date}
+                  min={form.due_date ?? undefined}
                   onChange={(e) => e.target.value && setRepeat((r) => ({ ...r, until: e.target.value }))}
                 />
                 <span className="hint">

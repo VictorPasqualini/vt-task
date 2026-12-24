@@ -35,6 +35,11 @@ Tarefa agendada `vt-task`, criada por `scripts/install-startup.ps1` (`-Remove` d
 - Mantenha o servidor sem dependências npm.
 - A UI faz atualização otimista (`patchTask`) e ressincroniza com `/api/state` se a chamada falhar.
 
+- `tasks.due_date` pode ser NULL (atividade "sem data"): fora da Agenda, nunca atrasa, sem alerta nem repetição. Sempre trate `due_date` nulo (server e web).
+- Áreas têm `position` (ordem do menu lateral); `POST /api/areas/order` recebe `{ids}`.
+- Listas longas usam `.list-scroll` (rolagem própria, desligada no celular).
+- Nunca rode o servidor com cópia do banco real: o agendador envia WhatsApp de verdade.
+
 ## Armadilhas conhecidas
 
 - Node fecha conexões keep-alive ociosas após 5 s por padrão; proxies (Vite/Caddy) reaproveitam o socket e a próxima requisição falhava. `server.keepAliveTimeout` está em 65 s em `server/index.js`; não reduza.

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { CalendarDays, ChartColumn, Flag, LayoutGrid, Plus, Settings, Sun, type LucideIcon } from 'lucide-react';
 import { routeHref, useStore, type RouteName } from '../store';
 import { Brand, firstName, initials, useAreaStyle } from './ui';
@@ -25,11 +25,13 @@ function EditorHost() {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
-  const { data, route, openEditor } = useStore();
+  const { data, route, openEditor, reorderAreas } = useStore();
+  // Drag state for the sidebar areas: what is being dragged and the slot it would drop into.
+  const [drag, setDrag] = useState<{ id: number; over: number | null; after: boolean } | null>(null);
   const areaStyle = useAreaStyle();
   const today = todayISO();
   const pending = data.tasks.filter(isOpen);
-  const overdue = pending.filter((t) => t.due_date < today).length;
+  const overdue = pending.filter((t) => t.due_date && t.due_date < today).length;
   const dueToday = pending.filter((t) => t.due_date === today).length;
   const current = (name: RouteName) => (route.name === name || (name === 'areas' && route.name === 'area') ? 'page' : undefined);
 
@@ -67,8 +69,33 @@ export function Shell({ children }: { children: ReactNode }) {
                 <a
                   key={area.id}
                   href={routeHref({ name: 'area', id: area.id })}
-                  className="nav-area"
+                  className={`nav-area${drag?.id === area.id ? ' dragging' : ''}${drag?.over === area.id ? (drag.after ? ' drop-after' : ' drop-before') : ''}`}
                   style={areaStyle(area)}
+                  draggable
+                  title="Arraste para reordenar"
+                  onDragStart={(e) => {
+                    e.dataTransfer.effectAllowed = 'move';
+                    e.dataTransfer.setData('text/plain', String(area.id));
+                    setDrag({ id: area.id, over: null, after: false });
+                  }}
+                  onDragOver={(e) => {
+                    if (!drag) return;
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = 'move';
+                    const box = e.currentTarget.getBoundingClientRect();
+                    const after = e.clientY > box.top + box.height / 2;
+                    if (drag.over !== area.id || drag.after !== after) setDrag({ ...drag, over: area.id, after });
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (!drag || drag.over === null) return setDrag(null);
+                    const ids = data.areas.map((a) => a.id).filter((id) => id !== drag.id);
+                    const at = ids.indexOf(drag.over) + (drag.after ? 1 : 0);
+                    ids.splice(at, 0, drag.id);
+                    setDrag(null);
+                    if (ids.some((id, i) => id !== data.areas[i].id)) reorderAreas(ids);
+                  }}
+                  onDragEnd={() => setDrag(null)}
                   aria-current={route.name === 'area' && route.id === area.id ? 'page' : undefined}
                 >
                   <span className="icon-tile">

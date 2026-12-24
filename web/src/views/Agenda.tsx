@@ -35,8 +35,9 @@ export function Agenda() {
   const [area, setArea] = useState<number | null>(null);
   const days = weekDays(weekStart);
 
-  const inStatus = data.tasks.filter((t) =>
-    status === 'all' ? true : status === 'done' ? !!t.completed_at : isOpen(t),
+  // Tasks without a date wait in Hoje and in their area; they have no place on a calendar.
+  const inStatus = data.tasks.filter(
+    (t) => t.due_date && (status === 'all' ? true : status === 'done' ? !!t.completed_at : isOpen(t)),
   );
   const inArea = inStatus.filter((t) => area === null || t.area_id === area);
   const shown = inArea.filter((t) => !day || t.due_date === day).sort(byWhen);

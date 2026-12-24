@@ -60,7 +60,7 @@ A chave e o número ficam só no banco local, dentro de `data/`, que está no `.
 - `amanhã 7h Academia treino A`
 - `sexta 19:30 #ingles conversação`
 
-A data aceita `dd/mm`, `dd/mm/aaaa`, `hoje`, `amanhã`, `depois de amanhã` e dias da semana. A hora aceita `19:30`, `7h`, `às 19h30`. A área é reconhecida pelo nome no começo do texto ou por `#nome`. Enter adiciona; Shift+Enter abre o formulário completo. Atalho para focar o campo: `N` ou `/`.
+A data aceita `dd/mm`, `dd/mm/aaaa`, `hoje`, `amanhã`, `depois de amanhã` e dias da semana. A hora aceita `19:30`, `7h`, `às 19h30`. Escreva `sem data` (ex.: `sem data Inglês assistir aula`) para criar sem data: ela fica fora da Agenda, não gera alerta e aparece em **Hoje** (seção Sem data) e na página da área. A área é reconhecida pelo nome no começo do texto ou por `#nome`. Enter adiciona; Shift+Enter abre o formulário completo. Atalho para focar o campo: `N` ou `/`.
 
 **XP.**
 
@@ -77,6 +77,8 @@ A data aceita `dd/mm`, `dd/mm/aaaa`, `hoje`, `amanhã`, `depois de amanhã` e di
 - O nível geral e o de cada área sobem separadamente.
 
 **Repetição.** Uma atividade pode repetir todo dia, em dias úteis ou em dias da semana escolhidos, até uma data final.
+
+**Ordem das áreas.** Arraste as áreas em *Suas áreas*, no menu lateral, para mudar a ordem.
 
 ## Dados
 

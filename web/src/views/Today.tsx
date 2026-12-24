@@ -11,11 +11,14 @@ import { taskXp } from '../../../shared/xp.js';
 import type { Task } from '../types';
 
 export const byWhen = (a: Task, b: Task) =>
-  a.due_date.localeCompare(b.due_date) || (a.due_time ?? '99').localeCompare(b.due_time ?? '99') || a.id - b.id;
+  (a.due_date ?? '9').localeCompare(b.due_date ?? '9') || (a.due_time ?? '99').localeCompare(b.due_time ?? '99') || a.id - b.id;
 
 export function groupByDay(tasks: Task[]) {
   const groups = new Map<string, Task[]>();
-  for (const task of tasks) groups.set(task.due_date, [...(groups.get(task.due_date) ?? []), task]);
+  for (const task of tasks) {
+    const day = task.due_date ?? '';
+    groups.set(day, [...(groups.get(day) ?? []), task]);
+  }
   return [...groups.entries()];
 }
 
@@ -28,9 +31,10 @@ export function Today() {
   const weekEnd = addDays(today, 7);
 
   const pending = data.tasks.filter(isOpen).sort(byWhen);
-  const overdue = pending.filter((t) => t.due_date < today);
+  const overdue = pending.filter((t) => t.due_date && t.due_date < today);
+  const undated = pending.filter((t) => !t.due_date);
   const todayPending = pending.filter((t) => t.due_date === today);
-  const upcoming = pending.filter((t) => t.due_date > today && t.due_date <= weekEnd);
+  const upcoming = pending.filter((t) => t.due_date && t.due_date > today && t.due_date <= weekEnd);
   const doneToday = data.tasks
     .filter((t) => t.completed_at && (t.due_date === today || toISO(new Date(t.completed_at)) === today))
     .sort((a, b) => (b.completed_at ?? 0) - (a.completed_at ?? 0));
@@ -84,7 +88,7 @@ export function Today() {
               <span className="n">{overdue.length}</span>
               <span className="progress-mini">valem metade do XP</span>
             </div>
-            <div className="list">
+            <div className="list list-scroll">
               {overdue.map((task) => (
                 <TaskRow key={task.id} task={task} />
               ))}
@@ -105,7 +109,7 @@ export function Today() {
               </span>
             )}
           </div>
-          <div className="list">
+          <div className="list list-scroll">
             {todayPending.map((task) => (
               <TaskRow key={task.id} task={task} />
             ))}
@@ -134,6 +138,21 @@ export function Today() {
           </div>
         </section>
 
+        {undated.length > 0 && (
+          <section className="section">
+            <div className="section-head">
+              <h2>Sem data</h2>
+              <span className="n">{undated.length}</span>
+              <span className="progress-mini">fora da agenda até ganhar uma data</span>
+            </div>
+            <div className="list list-scroll">
+              {undated.map((task) => (
+                <TaskRow key={task.id} task={task} />
+              ))}
+            </div>
+          </section>
+        )}
+
         {upcoming.length > 0 && (
           <section className="section">
             <div className="section-head">
@@ -143,7 +162,7 @@ export function Today() {
                 Ver agenda
               </a>
             </div>
-            <div className="list">
+            <div className="list list-scroll">
               {groupByDay(upcoming).map(([day, tasks]) => (
                 <Fragment key={day}>
                   <div className="day-label">

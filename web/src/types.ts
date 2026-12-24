@@ -39,7 +39,8 @@ export interface Task {
   series_id: string | null;
   title: string;
   notes: string | null;
-  due_date: string;
+  /** null: no date yet. It stays out of the agenda, never turns late and sends no alert. */
+  due_date: string | null;
   due_time: string | null;
   effort: Effort;
   completed_at: number | null;
@@ -91,7 +92,7 @@ export interface TaskDraft {
   notes: string;
   area_id: number | null;
   goal_id: number | null;
-  due_date: string;
+  due_date: string | null;
   due_time: string | null;
   effort: Effort;
   repeat?: Repeat;

@@ -39,8 +39,8 @@ export function QuickAdd({ defaults = {} }: { defaults?: Partial<TaskDraft> }) {
   const draft = (): Partial<TaskDraft> => ({
     ...defaults,
     title: parsed.title,
-    due_date: parsed.found.date ? parsed.due_date : defaults.due_date ?? parsed.due_date,
-    due_time: parsed.due_time,
+    due_date: parsed.no_date ? null : parsed.found.date ? parsed.due_date : defaults.due_date ?? parsed.due_date,
+    due_time: parsed.no_date ? null : parsed.due_time,
     area_id: areaId,
   });
 
@@ -52,8 +52,11 @@ export function QuickAdd({ defaults = {} }: { defaults?: Partial<TaskDraft> }) {
     setBusy(false);
     if (!payload) return;
     setText('');
-    const when = dayLabel(body.due_date!).toLowerCase();
-    toast(`Adicionada para ${when}${body.due_time ? ` às ${body.due_time}` : ''}`);
+    toast(
+      body.due_date
+        ? `Adicionada para ${dayLabel(body.due_date).toLowerCase()}${body.due_time ? ` às ${body.due_time}` : ''}`
+        : 'Adicionada sem data',
+    );
   };
 
   const details = () => {
@@ -91,7 +94,7 @@ export function QuickAdd({ defaults = {} }: { defaults?: Partial<TaskDraft> }) {
         <div className="quick-preview">
           <span className={`pv${parsed.found.date ? ' found' : ''}`}>
             <CalendarDays size={13} />
-            {dayLabel(draft().due_date!)}
+            {draft().due_date ? dayLabel(draft().due_date!) : 'Sem data'}
           </span>
           <span className={`pv${parsed.found.time ? ' found' : ''}`}>
             <Clock size={13} />

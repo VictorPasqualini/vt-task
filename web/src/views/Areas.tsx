@@ -1,6 +1,7 @@
+import { useState } from 'react';
 import { ArrowLeft, Flag, LayoutGrid, Pencil, Plus } from 'lucide-react';
 import { useStore } from '../store';
-import { Bar, Empty, Ring, fmt, useAreaStyle } from '../components/ui';
+import { Bar, Empty, Ring, Seg, fmt, useAreaStyle } from '../components/ui';
 import { TaskRow } from '../components/TaskRow';
 import { QuickAdd } from '../components/QuickAdd';
 import { GoalCard } from '../components/GoalCard';
@@ -153,6 +154,7 @@ function History({ area }: { area: Area }) {
 export function AreaDetail({ id }: { id: number }) {
   const { data, areaById, openEditor } = useStore();
   const areaStyle = useAreaStyle();
+  const [view, setView] = useState<'pending' | 'all'>('pending');
   const area = areaById.get(id);
 
   if (!area) {
@@ -172,6 +174,7 @@ export function AreaDetail({ id }: { id: number }) {
   const info = levelInfo(data.stats.areaXp[area.id] ?? 0);
   const tasks = data.tasks.filter((t) => t.area_id === area.id);
   const pending = tasks.filter(isOpen).sort(byWhen);
+  const everything = [...tasks].sort(byWhen);
   const done = tasks
     .filter((t) => t.completed_at)
     .sort((a, b) => b.completed_at! - a.completed_at!)
@@ -221,22 +224,32 @@ export function AreaDetail({ id }: { id: number }) {
         <div>
           <section className="section">
             <div className="section-head">
-              <h2>Pendentes</h2>
-              <span className="n">{pending.length}</span>
+              <h2>{view === 'all' ? 'Todas' : 'Pendentes'}</h2>
+              <span className="n">{view === 'all' ? everything.length : pending.length}</span>
+              <span className="progress-mini">
+                <Seg<'pending' | 'all'>
+                  value={view}
+                  onChange={setView}
+                  options={[
+                    { value: 'pending', label: 'Pendentes' },
+                    { value: 'all', label: 'Todas' },
+                  ]}
+                />
+              </span>
             </div>
-            <div className="list">
-              {pending.map((task) => (
+            <div className="list list-scroll">
+              {(view === 'all' ? everything : pending).map((task) => (
                 <TaskRow key={task.id} task={task} showDate />
               ))}
-              {!pending.length && <Empty icon={<AreaIcon name={area.icon} size={22} />} title="Nada pendente" text={`Adicione a próxima atividade de ${area.name} acima.`} />}
+              {view === 'pending' && !pending.length && <Empty icon={<AreaIcon name={area.icon} size={22} />} title="Nada pendente" text={`Adicione a próxima atividade de ${area.name} acima.`} />}
             </div>
           </section>
-          {done.length > 0 && (
+          {view === 'pending' && done.length > 0 && (
             <section className="section">
               <div className="section-head">
                 <h2>Concluídas recentes</h2>
               </div>
-              <div className="list">
+              <div className="list list-scroll">
                 {done.map((task) => (
                   <TaskRow key={task.id} task={task} showDate />
                 ))}
